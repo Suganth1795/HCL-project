@@ -8,9 +8,11 @@ import com.hcl.realestate.core.exception.UnauthorizedAccessException;
 import com.hcl.realestate.core.model.Enquiry;
 import com.hcl.realestate.core.model.Lease;
 import com.hcl.realestate.core.model.Property;
+import com.hcl.realestate.core.model.RentDue;
 import com.hcl.realestate.core.model.User;
 import com.hcl.realestate.core.model.VisitRequest;
 import com.hcl.realestate.core.service.ListingServiceImpl;
+import com.hcl.realestate.core.service.RentServiceImpl;
 import com.hcl.realestate.core.util.Constants;
 import com.hcl.realestate.core.util.PropertyComparators;
 import com.hcl.realestate.core.util.SampleArrayData;
@@ -38,14 +40,19 @@ public class ConsoleMenuApp {
 
     private boolean running = true;
     private final ListingServiceImpl listingService;
+    private final RentServiceImpl rentService;
 
     public ConsoleMenuApp() {
-        this.listingService = new ListingServiceImpl();
-        seedInitialData();
+        this(new ListingServiceImpl(), new RentServiceImpl());
     }
 
     public ConsoleMenuApp(ListingServiceImpl listingService) {
+        this(listingService, new RentServiceImpl());
+    }
+
+    public ConsoleMenuApp(ListingServiceImpl listingService, RentServiceImpl rentService) {
         this.listingService = (listingService != null) ? listingService : new ListingServiceImpl();
+        this.rentService = (rentService != null) ? rentService : new RentServiceImpl();
         seedInitialData();
     }
 
@@ -376,14 +383,41 @@ public class ConsoleMenuApp {
         System.out.println("Action: Generate 12 sequential monthly rent due entries per 1-year lease.");
         System.out.println("Standard Due Date: Day " + Constants.RENT_DUE_DAY_OF_MONTH + " of each calendar month.");
         System.out.println("Rent Status Lifecycle: " + Constants.RENT_PENDING + " -> " + Constants.RENT_PAID + " / " + Constants.RENT_OVERDUE);
-        System.out.println("[Ready] Ready for date calculations and due generation in Task 9.");
+
+        Lease sampleLease = listingService.getActiveLeases().values().stream().findFirst()
+                .orElse(new Lease(701L, 101L, 55L, 1L, LocalDate.now(), LocalDate.now().plusYears(1),
+                        45000.0, 90000.0, Constants.LEASE_ACTIVE));
+
+        List<RentDue> schedule = rentService.generateMonthlySchedule(sampleLease);
+        System.out.printf("  Generated %d monthly rent dues for Lease #%d (Tenant #%d):%n",
+                schedule.size(), sampleLease.getId(), sampleLease.getTenantId());
+        schedule.stream().limit(3).forEach(d ->
+                System.out.printf("   - Installment %d | Due: %s | Amount: INR %,.2f | Status: %s%n",
+                        d.getInstallmentNumber(), d.getDueDate(), d.getAmountDue(), d.getStatus()));
     }
 
     private void handleFR8TenantPortal() {
         System.out.println("\n--- [FR8] TENANT PORTAL: LEASE & PAYMENT HISTORY ---");
         System.out.println("Role: " + Constants.ROLE_TENANT);
         System.out.println("Action: Review active lease, upcoming dues, and historical payment receipts.");
-        System.out.println("[Ready] Ready for payment tracking and receipt ledger.");
+
+        Long tenantId = 55L;
+        List<RentDue> dues = rentService.getDuesForTenant(tenantId);
+        if (dues.isEmpty()) {
+            Lease sampleLease = new Lease(701L, 101L, tenantId, 1L, LocalDate.now(), LocalDate.now().plusYears(1),
+                    45000.0, 90000.0, Constants.LEASE_ACTIVE);
+            dues = rentService.generateMonthlySchedule(sampleLease);
+        }
+
+        RentDue firstPending = dues.stream().filter(d -> !d.isPaid()).findFirst().orElse(null);
+        if (firstPending != null) {
+            RentDue paid = rentService.payRent(firstPending.getId(), tenantId, "UPI-TXN-998877");
+            System.out.printf("  [PAID] Installment %d settled! Ref: %s | Paid At: %s%n",
+                    paid.getInstallmentNumber(), paid.getPaymentReference(), paid.getPaidAt());
+        }
+
+        List<RentDue> history = rentService.getPaymentHistoryForTenant(tenantId);
+        System.out.printf("  Tenant #%d Total Paid Receipts: %d%n", tenantId, history.size());
     }
 
     private void handleViewWeeklySampleData() {
