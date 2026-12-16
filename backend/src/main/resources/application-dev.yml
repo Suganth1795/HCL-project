@@ -1,0 +1,10 @@
+spring:
+  config:
+    activate:
+      on-profile: dev
+
+platform:
+  currency: INR
+  min-monthly-rent: 1000.0
+  max-monthly-rent: 500000.0
+  rent-due-day: 5

@@ -1,0 +1,18 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: real-estate-api
+
+platform:
+  currency: INR
+  min-monthly-rent: 1000.0
+  max-monthly-rent: 1000000.0
+  rent-due-day: 5
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
