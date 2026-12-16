@@ -404,13 +404,9 @@ public class ListingServiceImpl implements ListingService {
     @Override
     public List<Lease> getLeasesForTenant(Long tenantId) {
         if (tenantId == null) return Collections.emptyList();
-        List<Lease> result = new ArrayList<>();
-        for (Lease l : activeLeasesByProperty.values()) {
-            if (l.getTenantId() != null && l.getTenantId().equals(tenantId)) {
-                result.add(l);
-            }
-        }
-        return result;
+        return activeLeasesByProperty.values().stream()
+                .filter(l -> tenantId.equals(l.getTenantId()))
+                .toList();
     }
 
     @Override
@@ -422,13 +418,13 @@ public class ListingServiceImpl implements ListingService {
 
     @Override
     public Map<String, List<Property>> groupPropertiesByCity() {
-        Map<String, List<Property>> grouped = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-        for (Property p : catalog) {
-            if (Constants.STATUS_APPROVED.equalsIgnoreCase(p.getStatus()) && p.getCity() != null) {
-                grouped.computeIfAbsent(p.getCity().trim(), k -> new ArrayList<>()).add(p);
-            }
-        }
-        return grouped;
+        return catalog.stream()
+                .filter(p -> Constants.STATUS_APPROVED.equalsIgnoreCase(p.getStatus()) && p.getCity() != null)
+                .collect(java.util.stream.Collectors.groupingBy(
+                        p -> p.getCity().trim(),
+                        () -> new TreeMap<>(String.CASE_INSENSITIVE_ORDER),
+                        java.util.stream.Collectors.toList()
+                ));
     }
 
     @Override
