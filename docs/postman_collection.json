@@ -1,0 +1,65 @@
+{
+  "info": {
+    "name": "JFS-16 Real Estate Management API (v1)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "List Properties (Filtered)",
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:8080/api/v1/properties?city=Chennai&maxRent=50000"
+      }
+    },
+    {
+      "name": "Get Property By ID",
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:8080/api/v1/properties/101"
+      }
+    },
+    {
+      "name": "Create Property (201 + Location)",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"ownerId\":1,\"title\":\"Skyline 2BHK\",\"description\":\"Near Metro\",\"propertyType\":\"APARTMENT\",\"city\":\"Bangalore\",\"locality\":\"Indiranagar\",\"bhk\":2,\"monthlyRent\":38000.0,\"depositAmount\":76000.0}"
+        },
+        "url": "http://localhost:8080/api/v1/properties"
+      }
+    },
+    {
+      "name": "Partial Update Property (PATCH)",
+      "request": {
+        "method": "PATCH",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"monthlyRent\":40000.0}"
+        },
+        "url": "http://localhost:8080/api/v1/properties/101"
+      }
+    },
+    {
+      "name": "Add Nested Enquiry",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"seekerId\":10,\"message\":\"Available from next month?\"}"
+        },
+        "url": "http://localhost:8080/api/v1/properties/101/enquiries"
+      }
+    },
+    {
+      "name": "Delete Property (204)",
+      "request": {
+        "method": "DELETE",
+        "url": "http://localhost:8080/api/v1/properties/101"
+      }
+    }
+  ]
+}
