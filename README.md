@@ -142,6 +142,143 @@ erDiagram
     }
 ```
 
+#### 4. Core Domain & Repository Class Diagram
+```mermaid
+classDiagram
+    class BaseEntity {
+        <<abstract>>
+        -Long id
+        -LocalDateTime createdAt
+        -LocalDateTime updatedAt
+    }
+    class Property {
+        -Long ownerId
+        -String title
+        -String city
+        -double monthlyRent
+        -String status
+        +compareTo(Property) int
+    }
+    class User {
+        -String email
+        -String role
+        -Set~Role~ roles
+        +hasAccess(Role) boolean
+    }
+    class Lease {
+        -Long propertyId
+        -Long tenantId
+        -LocalDate startDate
+        -LocalDate endDate
+        +getDurationInMonths() int
+    }
+    class RentDue {
+        -Long leaseId
+        -int installmentNumber
+        -LocalDate dueDate
+        -double amountDue
+        -String status
+    }
+    class CrudRepository~T, ID~ {
+        <<interface>>
+        +save(T) T
+        +findById(ID) Optional~T~
+        +findAll() List~T~
+        +deleteById(ID) boolean
+    }
+    class SearchStrategy {
+        <<interface>>
+        +matches(Property, SearchCriteria) boolean
+    }
+
+    BaseEntity <|-- Property
+    BaseEntity <|-- User
+    BaseEntity <|-- Lease
+    BaseEntity <|-- RentDue
+    CrudRepository <|.. InMemoryPropertyRepository
+    CrudRepository <|.. InMemoryUserRepository
+    CrudRepository <|.. InMemoryRentDueRepository
+    SearchStrategy <|.. CitySearchStrategy
+    SearchStrategy <|.. PriceRangeSearchStrategy
+```
+
+#### 5. Runtime Sequence Diagram (Listing → Moderation → Lease → Rent Payment)
+```mermaid
+sequenceDiagram
+    actor Owner
+    actor Admin
+    actor Tenant
+    participant API as PropertyController / ConsoleMenu
+    participant LS as ListingServiceImpl
+    participant AQ as ApprovalQueueService
+    participant RS as RentServiceImpl
+    participant Repo as InMemoryRepository
+
+    Owner->>API: Create Property (FR1)
+    API->>LS: createListing(property)
+    LS->>Repo: save(property [PENDING_REVIEW])
+    LS->>AQ: enqueue(property)
+    Admin->>LS: approveListing(id) (FR2)
+    LS->>AQ: pollNext()
+    LS-->>Owner: Status = APPROVED
+    Owner->>LS: createLease(lease, owner) (FR6)
+    LS-->>Tenant: Status = RENTED, Lease = ACTIVE
+    LS->>RS: generateMonthlySchedule(lease) (FR7)
+    RS->>Repo: save(12 RentDue entries)
+    Tenant->>RS: payRent(dueId, tenantId, ref) (FR8)
+    RS-->>Tenant: Status = PAID + Receipt
+```
+
+#### 6. Project & Package Structure
+```text
+HCL-project/
+├── pom.xml                                  # Core Java 21 + JUnit 5 Maven build
+├── AI-USAGE.md                              # AI review findings (Core Java, Streams, SQL)
+├── README.md                                # Master documentation & Daily Work Log
+├── docs/
+│   ├── USER-STORIES.md                      # Agile US-01..US-08, Story Points, DoR/DoD
+│   ├── MEMORY-ANALYSIS.md                   # JVM Heap/Stack diagram & memory pitfalls
+│   ├── DATABASE-DESIGN.md                   # 1NF->3NF normalisation & ER diagram
+│   ├── SPRING-BEAN-PLAN.md                  # Spring Core bean & DI architecture
+│   ├── API-DESIGN.md                        # RESTful /api/v1 endpoint specification
+│   └── postman_collection.json              # Postman collection (CRUD, PATCH, nested)
+├── database/
+│   ├── schema.sql                           # MySQL 8 DDL (8 normalized tables)
+│   ├── seed.sql                             # 20+ rows per main table
+│   ├── queries.sql                          # Filtered SELECT, transactional UPDATE/DELETE
+│   ├── joins.sql                            # INNER, LEFT, SELF joins
+│   ├── reports.sql                          # 5 FR business reports (GROUP BY / HAVING)
+│   ├── constraints.sql                      # CHECK constraints, 2 indexes + EXPLAIN, View
+│   └── transactions.sql                     # SELECT ... FOR UPDATE & ROLLBACK demo
+├── src/
+│   ├── main/java/com/hcl/realestate/core/
+│   │   ├── app/ConsoleMenuApp.java          # Interactive CLI (FR1-FR8)
+│   │   ├── model/                           # BaseEntity, Property, User, Lease, RentDue, Records
+│   │   ├── repository/                      # CrudRepository<T,ID> & InMemory*Repositories
+│   │   ├── service/                         # ListingServiceImpl, RentServiceImpl, ApprovalQueueService
+│   │   ├── strategy/                        # SearchStrategy, CitySearchStrategy, PriceRangeSearchStrategy
+│   │   ├── functional/FilterEngine.java     # Predicate, Function, Consumer, Supplier, Lambdas
+│   │   ├── analytics/SalesAnalytics.java    # Pure Java Streams + Collectors reports
+│   │   ├── concurrency/PriceAggregator.java # CompletableFuture.allOf + exceptionally
+│   │   ├── modern/ModernJavaLab.java        # Sealed types, switch expressions, text blocks
+│   │   ├── exception/ & validation/         # Custom exceptions & BusinessRuleEnforcer
+│   │   ├── io/CsvSeedLoader.java            # Try-with-resources CSV loader
+│   │   └── util/                            # Constants, SampleArrayData, PropertyComparators, SubscriptionCalculator
+│   ├── main/resources/data/properties.csv   # Seed CSV dataset
+│   └── test/java/com/hcl/realestate/core/   # 75 JUnit 5 unit tests
+└── backend/
+    ├── pom.xml                              # Spring Boot 3.3.5 + Actuator + Validation + XML
+    └── src/
+        ├── main/java/com/hcl/realestate/api/
+        │   ├── RealEstateApiApplication.java
+        │   ├── config/PlatformProperties.java
+        │   ├── dto/                         # PropertyRequest, PropertyPatchRequest, PropertyResponse, Enquiry*
+        │   ├── service/PropertyApiService.java
+        │   └── controller/PropertyController.java
+        ├── main/resources/                  # application.yml, application-dev.yml, application-prod.yml
+        └── test/java/com/hcl/realestate/api/# MockMvc REST & content-negotiation tests
+```
+
 ---
 
 ### 4. Core Java Foundations (Tasks 1 to 10 Progression)
