@@ -28,6 +28,122 @@ The **Real Estate Listing & Rental Management System** is an enterprise-grade fu
 
 ---
 
+### 3B. System Architecture, Workflow & ER Diagrams
+
+#### 1. Layered System Architecture
+```mermaid
+flowchart TB
+    subgraph Clients["Client & Presentation Layer"]
+        CLI["ConsoleMenuApp (CLI FR1-FR8)"]
+        REST["REST Clients / Postman"]
+    end
+
+    subgraph Web["Spring Boot 3.3.5 REST API Layer"]
+        CTRL["PropertyController (/api/v1/properties, /enquiries)"]
+        DTO["DTO Records + JSON/XML Negotiation"]
+        CFG["PlatformProperties (@ConfigurationProperties)"]
+    end
+
+    subgraph Service["Business & Domain Service Layer"]
+        LS["ListingServiceImpl (FR1-FR6)"]
+        RS["RentServiceImpl (FR7-FR8)"]
+        AQ["ApprovalQueueService (FIFO Queue)"]
+        FE["FilterEngine & SearchStrategy (Lambdas)"]
+        AN["SalesAnalytics (Streams) & PriceAggregator (CompletableFuture)"]
+        BR["BusinessRuleEnforcer & Custom Exceptions"]
+    end
+
+    subgraph Data["Persistence & Database Layer"]
+        REPO["CrudRepository & InMemoryGenericRepository (ConcurrentHashMap)"]
+        CSV["CsvSeedLoader (properties.csv)"]
+        DB[("MySQL 8 / H2 Schema (8 Tables, Views, Indexes, ACID)")]
+    end
+
+    CLI --> LS
+    CLI --> RS
+    REST --> CTRL
+    CTRL --> DTO
+    CTRL --> CFG
+    CTRL --> LS
+    LS --> AQ
+    LS --> FE
+    LS --> BR
+    LS --> REPO
+    RS --> REPO
+    LS --> AN
+    CSV --> REPO
+    REPO -. "DDL & SQL Reports" .-> DB
+```
+
+#### 2. End-to-End Business Workflow (FR1 to FR8)
+```mermaid
+flowchart LR
+    A["Owner Creates Listing (FR1: DRAFT)"] --> B["Validation & Business Rules"]
+    B --> C["Pending Review Queue (FR2: FIFO)"]
+    C --> D{"Admin Decision"}
+    D -- "Reject" --> E["REJECTED (Feedback to Owner)"]
+    D -- "Approve" --> F["APPROVED (Live in Catalog)"]
+    F --> G["Seeker Searches & Filters (FR3)"]
+    G --> H["Shortlist Favourites (FR4) & Send Enquiry / Visit (FR5)"]
+    H --> I["Owner Creates Digital Lease (FR6)"]
+    I --> J["Property Status -> RENTED"]
+    J --> K["Rent Engine Generates 12 Monthly Dues (FR7)"]
+    K --> L["Tenant Views Dues & Pays Rent (FR8: PAID)"]
+```
+
+#### 3. Entity-Relationship (ER) Diagram (3NF)
+```mermaid
+erDiagram
+    USERS ||--o{ PROPERTIES : "owns (1:N)"
+    USERS ||--o{ FAVOURITES : "shortlists (1:N)"
+    PROPERTIES ||--o{ FAVOURITES : "shortlisted_in (1:N)"
+    PROPERTIES ||--o{ ENQUIRIES : "receives (1:N)"
+    USERS ||--o{ ENQUIRIES : "sends (1:N)"
+    PROPERTIES ||--o{ SITE_VISITS : "schedules (1:N)"
+    USERS ||--o{ SITE_VISITS : "requests (1:N)"
+    PROPERTIES ||--o{ LEASES : "leased_via (1:N)"
+    USERS ||--o{ LEASES : "rents_as_tenant (1:N)"
+    LEASES ||--o{ RENT_DUES : "generates (1:N)"
+    RENT_DUES ||--o| PAYMENTS : "settled_by (1:0..1)"
+
+    USERS {
+        bigint id PK
+        string email UK
+        string role
+    }
+    PROPERTIES {
+        bigint id PK
+        bigint owner_id FK
+        string city
+        decimal monthly_rent
+        string status
+    }
+    LEASES {
+        bigint id PK
+        bigint property_id FK
+        bigint tenant_id FK
+        date start_date
+        date end_date
+        string status
+    }
+    RENT_DUES {
+        bigint id PK
+        bigint lease_id FK
+        int installment_number
+        date due_date
+        decimal amount_due
+        string status
+    }
+    PAYMENTS {
+        bigint id PK
+        bigint rent_due_id FK
+        string payment_reference UK
+        decimal amount_paid
+    }
+```
+
+---
+
 ### 4. Core Java Foundations (Tasks 1 to 10 Progression)
 
 #### A. Global Constants (`Constants.java`)
